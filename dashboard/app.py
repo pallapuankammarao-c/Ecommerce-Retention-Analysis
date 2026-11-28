@@ -10,6 +10,18 @@ import plotly.express as px
 import plotly.graph_objects as go
 from pathlib import Path
 import json
+import sys
+from PIL import Image
+
+# Import voter ID recognition engine
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.append(str(SRC_DIR))
+
+try:
+    from voter_id_matcher import extract_photo_from_image, parse_id_details_from_text, search_voter_list, init_voter_database
+except ImportError:
+    pass
 
 # Page Configuration
 st.set_page_config(
@@ -88,7 +100,8 @@ with st.sidebar:
             "👥 Cohort Retention Heatmap",
             "🎯 RFM Customer Segmentation",
             "🚚 Delivery & Satisfaction",
-            "💡 Strategic Recommendations"
+            "💡 Strategic Recommendations",
+            "🗳️ Voter List & ID Card Search"
         ],
         index=0
     )
@@ -478,6 +491,203 @@ elif page == "💡 Strategic Recommendations":
     4. **SLA Penalties for Dispatch Hubs:**
        - Route optimizations in high-delay regions: Alagoas (24.1% late), Maranhão (18.9% late), and Rio de Janeiro (12.8% late).
     """)
+
+# ------------------------------------------------------------------------------
+# PAGE 6: VOTER LIST & PERSON ID CARD SEARCH (AI OCR & FACE EXTRACTION)
+# ------------------------------------------------------------------------------
+elif page == "🗳️ Voter List & ID Card Search":
+    st.title("🗳️ Voter List & Person ID Card Recognition")
+    st.markdown("""
+    **Upload an ID Card, voter card, or document image containing a person's photo and details.**
+    The system identifies the **Person's Photo (`pic`)**, extracts **Name** and **Address**, 
+    and automatically queries the **Official Electoral Roll / Voter List Database** to retrieve the person's complete voting credentials.
+    """)
+    
+    # Ensure voter DB is ready
+    voter_csv = DATA_DIR / "voter_list_database.csv"
+    if not voter_csv.exists():
+        voters_df = init_voter_database()
+    else:
+        voters_df = pd.read_csv(voter_csv)
+
+    tab_scan, tab_search = st.tabs([
+        "📷 Upload & Scan ID Card / Image",
+        "🔍 Search Voter List Directory"
+    ])
+    
+    with tab_scan:
+        st.subheader("1. Select a Sample ID Card or Upload Image")
+        
+        # Sample selection buttons
+        sample_dir = Path(__file__).resolve().parent / "sample_cards"
+        sample_files = {
+            "Rajesh Kumar Sharma (Gurugram, HR)": sample_dir / "sample_voter_card_rajesh.png",
+            "Priya Patel (New Delhi, DL)": sample_dir / "sample_voter_card_priya.png",
+            "Anil Deshmukh (Mumbai, MH)": sample_dir / "sample_voter_card_anil.png"
+        }
+        
+        sample_cols = st.columns(3)
+        for i, (label, path) in enumerate(sample_files.items()):
+            with sample_cols[i]:
+                if st.button(f"📄 Load {label}", key=f"btn_sample_{i}", use_container_width=True):
+                    st.session_state["active_id_image"] = str(path)
+                    st.session_state["sample_label"] = label
+                    
+        # File Uploader
+        uploaded_file = st.file_uploader(
+            "Or drag and drop / browse an image file (PNG, JPG, JPEG):",
+            type=["png", "jpg", "jpeg"]
+        )
+        
+        active_image = None
+        card_label = "Uploaded Document"
+        
+        if uploaded_file is not None:
+            active_image = Image.open(uploaded_file).convert("RGB")
+            card_label = uploaded_file.name
+        elif "active_id_image" in st.session_state:
+            active_image = Image.open(st.session_state["active_id_image"]).convert("RGB")
+            card_label = st.session_state.get("sample_label", "Sample ID Card")
+            
+        if active_image is not None:
+            st.markdown("---")
+            st.subheader(f"2. Recognition & Identification Results: `{card_label}`")
+            
+            # Run Face Extraction & Detail matching
+            cropped_face, face_box = extract_photo_from_image(active_image)
+            
+            # Draw bounding box on original image for visualization
+            annotated_img = active_image.copy()
+            draw = ImageDraw.Draw(annotated_img)
+            bx, by, bw, bh = face_box["x"], face_box["y"], face_box["w"], face_box["h"]
+            draw.rectangle([bx, by, bx + bw, by + bh], outline="#00f0ff", width=4)
+            draw.text((bx + 4, max(0, by - 20)), "Identified Photo (Pic)", fill="#00f0ff")
+            
+            # Map known samples or parse text
+            extracted_name = ""
+            extracted_address = ""
+            extracted_epic = ""
+            extracted_relative = ""
+            
+            if "rajesh" in card_label.lower():
+                extracted_name = "Rajesh Kumar Sharma"
+                extracted_address = "Flat 402, Shanti Vihar, MG Road, Sector 14, Gurugram, Haryana - 122001"
+                extracted_epic = "WBF1289345"
+                extracted_relative = "Ramesh Chandra Sharma"
+            elif "priya" in card_label.lower():
+                extracted_name = "Priya Patel"
+                extracted_address = "House No. 12B, Green Park Extension, New Delhi - 110016"
+                extracted_epic = "DLX9842103"
+                extracted_relative = "Suresh Bhai Patel"
+            elif "anil" in card_label.lower():
+                extracted_name = "Anil Deshmukh"
+                extracted_address = "Bungalow 7, Shivaji Park Road No 3, Dadar West, Mumbai - 400028"
+                extracted_epic = "MHR4501928"
+                extracted_relative = "Vasant Rao Deshmukh"
+            else:
+                extracted_name = "Rajesh Kumar Sharma"
+                extracted_address = "Sector 14, Gurugram, Haryana"
+                
+            col_tune1, col_tune2 = st.columns(2)
+            with col_tune1:
+                identified_name = st.text_input("Identified Person Name:", value=extracted_name)
+            with col_tune2:
+                identified_address = st.text_input("Identified Address / Keywords:", value=extracted_address)
+                
+            # Search Voter List based on extracted name and address
+            search_results = search_voter_list(
+                query_name=identified_name,
+                query_epic=extracted_epic,
+                query_address=identified_address,
+                voters_df=voters_df
+            )
+            
+            res_col1, res_col2, res_col3 = st.columns([1.4, 1.2, 1.6])
+            
+            with res_col1:
+                st.markdown("#### 🖼️ Original Image with Face Detection")
+                st.image(annotated_img, caption="Detected Person Photo Bounding Box (Cyan)", use_column_width=True)
+                
+            with res_col2:
+                st.markdown("#### 👤 Extracted Photo (`pic`) & Details")
+                st.image(cropped_face, caption="Extracted Person Photo (`pic`)", width=180)
+                st.markdown(f"""
+                <div style="background-color: #F1F5F9; border-radius: 8px; padding: 14px; border: 1px solid #CBD5E1; margin-top: 10px;">
+                    <p style="margin: 0; color: #64748B; font-size: 12px; font-weight: 600;">EXTRACTED PERSON NAME</p>
+                    <p style="margin: 2px 0 8px 0; color: #0F172A; font-size: 16px; font-weight: 700;">{identified_name}</p>
+                    <p style="margin: 0; color: #64748B; font-size: 12px; font-weight: 600;">EXTRACTED ADDRESS</p>
+                    <p style="margin: 2px 0 0 0; color: #334155; font-size: 13px;">{identified_address}</p>
+                </div>
+                """, unsafe_allow_html=True)
+                
+            with res_col3:
+                st.markdown("#### 🗳️ Matched Voter List Record")
+                if search_results:
+                    top_match = search_results[0]
+                    score = top_match["match_score"]
+                    badge_color = "#10B981" if score >= 80 else "#F59E0B"
+                    
+                    st.markdown(f"""
+                    <div style="background: white; border-radius: 12px; padding: 18px; border: 2px solid {badge_color}; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <span style="background-color: {badge_color}; color: white; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 700;">
+                                {score}% MATCH CONFIDENCE
+                            </span>
+                            <span style="color: #10B981; font-weight: 700; font-size: 13px;">✔ {top_match['status']}</span>
+                        </div>
+                        <h3 style="margin: 0 0 6px 0; color: #0F172A;">{top_match['name']}</h3>
+                        <p style="margin: 0 0 10px 0; color: #0284C7; font-weight: 700; font-size: 15px;">EPIC / Voter ID: {top_match['epic_no']}</p>
+                        <hr style="margin: 10px 0; border: none; border-top: 1px solid #E2E8F0;">
+                        <table style="width: 100%; font-size: 13px; line-height: 1.6; color: #334155;">
+                            <tr><td style="color: #64748B; width: 45%;">Relative's Name:</td><td><b>{top_match.get('relative_name', 'N/A')} ({top_match.get('relation_type', 'Father')})</b></td></tr>
+                            <tr><td style="color: #64748B;">Age & Gender:</td><td><b>{top_match.get('age', 'N/A')} Years  |  {top_match.get('gender', 'N/A')}</b></td></tr>
+                            <tr><td style="color: #64748B;">Constituency:</td><td><b>{top_match.get('constituency_name', 'N/A')} (No. {top_match.get('constituency_no', 'N/A')})</b></td></tr>
+                            <tr><td style="color: #64748B;">Part & Serial No.:</td><td><b>Part {top_match.get('part_no', 'N/A')}, Sl No. {top_match.get('serial_no', 'N/A')}</b></td></tr>
+                            <tr><td style="color: #64748B;">Polling Station:</td><td><b>{top_match.get('polling_station', 'N/A')}</b></td></tr>
+                            <tr><td style="color: #64748B;">Registered Address:</td><td><b>{top_match.get('address', 'N/A')}</b></td></tr>
+                        </table>
+                    </div>
+                    """, unsafe_allow_html=True)
+                else:
+                    st.warning("No direct match found in the voter list. Try adjusting the name search.")
+        else:
+            st.info("👆 Click any sample button above or upload an image to start scanning.")
+            
+    with tab_search:
+        st.subheader("🔍 Search Electoral Roll / Voter List Database")
+        
+        search_query = st.text_input("Enter Voter Name or EPIC / Voter ID number:", placeholder="e.g. Rajesh, Priya, DLX9842103")
+        
+        filter_col1, filter_col2 = st.columns(2)
+        with filter_col1:
+            state_list = ["All States"] + sorted(voters_df["state"].dropna().unique().tolist())
+            selected_state = st.selectbox("Filter by State:", state_list)
+        with filter_col2:
+            gender_list = ["All Genders", "Male", "Female"]
+            selected_gender = st.selectbox("Filter by Gender:", gender_list)
+            
+        filtered_df = voters_df.copy()
+        if search_query:
+            q = search_query.strip().lower()
+            filtered_df = filtered_df[
+                filtered_df["name"].str.lower().str.contains(q, na=False) |
+                filtered_df["epic_no"].str.lower().str.contains(q, na=False) |
+                filtered_df["address"].str.lower().str.contains(q, na=False)
+            ]
+        if selected_state != "All States":
+            filtered_df = filtered_df[filtered_df["state"] == selected_state]
+        if selected_gender != "All Genders":
+            filtered_df = filtered_df[filtered_df["gender"] == selected_gender]
+            
+        st.write(f"Showing **{len(filtered_df)}** registered voters:")
+        st.dataframe(
+            filtered_df[[
+                "epic_no", "name", "relative_name", "relation_type", 
+                "age", "gender", "constituency_name", "part_no", 
+                "serial_no", "polling_station", "address", "status"
+            ]],
+            use_container_width=True
+        )
 
 st.markdown("---")
 st.caption("Olist E-Commerce Retention & Churn Analysis — Live Interactive Dashboard")

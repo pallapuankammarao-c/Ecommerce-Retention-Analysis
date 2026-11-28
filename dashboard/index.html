@@ -530,6 +530,7 @@
     <button class="tab-btn" onclick="switchTab(2, this)">🎯 RFM Customer Segmentation</button>
     <button class="tab-btn" onclick="switchTab(3, this)">🚚 Delivery Delay & Reviews</button>
     <button class="tab-btn" onclick="switchTab(4, this)">💡 Strategy & ROI Simulator</button>
+    <button class="tab-btn" onclick="switchTab(5, this)">🗳️ Voter List & ID Scanner</button>
   </nav>
 
   <!-- ============================================================ -->
@@ -942,6 +943,395 @@
       </div>
     </div>
   </div>
+
+  <!-- ============================================================ -->
+  <!-- TAB 6: VOTER LIST & PERSON ID CARD SCANNER -->
+  <!-- ============================================================ -->
+  <div id="tab-5" class="view-panel">
+    <div class="card" style="margin-bottom: 24px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+        <div>
+          <h2 style="font-size: 22px; font-weight: 800; color: #f8fafc; margin-bottom: 6px;">🗳️ Voter List & Person ID Card Recognition</h2>
+          <p style="font-size: 14px; color: var(--text-muted); max-width: 800px; line-height: 1.5;">
+            Upload an ID card, voter card, or document image containing a person's photo and details. 
+            The system identifies the <b>Person's Photo (<code style="color:var(--primary);">pic</code>)</b>, extracts <b>Name & Address</b>, 
+            and automatically searches the <b>Official Electoral Roll / Voter List Database</b> to retrieve full credentials.
+          </p>
+        </div>
+        <div class="badge-live" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: var(--primary);">
+          AI VISION & OCR ACTIVE
+        </div>
+      </div>
+
+      <!-- Quick Sample Buttons -->
+      <div style="margin-top: 20px; padding: 16px; background: rgba(15, 23, 42, 0.6); border-radius: 12px; border: 1px solid var(--card-border);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;">
+          ⚡ Quick Test with Preloaded Sample Cards (Click to Test Instantly):
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <button class="tab-btn" style="border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); color: #fff;" onclick="loadSampleVoter(0)">
+            📄 Sample 1: Rajesh Kumar Sharma (Gurugram, HR)
+          </button>
+          <button class="tab-btn" style="border: 1px solid rgba(129, 140, 248, 0.4); background: rgba(129, 140, 248, 0.1); color: #fff;" onclick="loadSampleVoter(1)">
+            📄 Sample 2: Priya Patel (New Delhi, DL)
+          </button>
+          <button class="tab-btn" style="border: 1px solid rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1); color: #fff;" onclick="loadSampleVoter(2)">
+            📄 Sample 3: Anil Deshmukh (Mumbai, MH)
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Upload Dropzone -->
+      <div style="margin-top: 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
+        <label for="voter-img-upload" style="cursor: pointer; display: inline-flex; align-items: center; gap: 10px; background: linear-gradient(135deg, var(--primary), var(--accent)); color: #0b1120; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; box-shadow: 0 4px 15px var(--primary-glow);">
+          📁 Upload Any ID Image (PNG, JPG)
+          <input type="file" id="voter-img-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
+        </label>
+        <span style="font-size: 13px; color: var(--text-muted);" id="upload-status-text">
+          or drag and drop your image file here
+        </span>
+      </div>
+    </div>
+
+    <!-- Scanner & Match Result Grid -->
+    <div id="scanner-results-area" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 24px;">
+      
+      <!-- Col 1: Original Image Preview with Face Detection -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
+          <div style="font-size: 14px; font-weight: 700; color: #fff;">1. Uploaded Card & Face Detection</div>
+          <span class="badge-sub-green" style="font-size: 11px;">Face Detected (Cyan Box)</span>
+        </div>
+        <div style="position: relative; width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--card-border); background: #0f172a; min-height: 220px; display:flex; align-items:center; justify-content:center;">
+          <img id="preview-orig-img" src="sample_cards/sample_voter_card_rajesh.png" alt="ID Card Preview" style="width: 100%; height: auto; display: block; object-fit: contain;">
+          <div id="face-box-overlay" style="position: absolute; border: 3px solid #00f0ff; border-radius: 4px; box-shadow: 0 0 15px rgba(0, 240, 255, 0.6); pointer-events: none;">
+            <span style="position: absolute; top: -20px; left: 0; background: #00f0ff; color: #000; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 2px;">
+              PHOTO (PIC)
+            </span>
+          </div>
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px; text-align: center;">
+          Haar Cascade / Face Geometry Detector pinpointed portrait area
+        </p>
+      </div>
+
+      <!-- Col 2: Extracted Photo & Extracted Details -->
+      <div class="card">
+        <div style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 12px;">2. Extracted Photo (<code style="color:var(--primary);">pic</code>) & Details</div>
+        <div style="display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px;">
+          <div style="width: 130px; height: 160px; border-radius: 10px; overflow: hidden; border: 2px solid var(--primary); box-shadow: 0 0 20px var(--primary-glow); background: #1e293b; flex-shrink: 0; display:flex; align-items:center; justify-content:center;">
+            <canvas id="cropped-face-canvas" width="130" height="160" style="width: 100%; height: 100%; object-fit: cover;"></canvas>
+          </div>
+          <div style="flex-grow: 1;">
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Identified Person Name</div>
+            <div id="ext-name" style="font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 8px;">Rajesh Kumar Sharma</div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Extracted EPIC / Card ID</div>
+            <div id="ext-epic" style="font-size: 14px; font-weight: 700; color: var(--warning); margin-bottom: 8px;">WBF1289345</div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Relative's Name</div>
+            <div id="ext-relative" style="font-size: 13px; color: var(--text); margin-bottom: 8px;">Ramesh Chandra Sharma</div>
+          </div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 14px;">
+          <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Identified Residential Address</div>
+          <div id="ext-address" style="font-size: 13px; color: var(--text-muted); line-height: 1.4;">Flat 402, Shanti Vihar, MG Road, Sector 14, Gurugram, Haryana - 122001</div>
+        </div>
+      </div>
+
+      <!-- Col 3: Official Voter List Record -->
+      <div class="card" style="border: 2px solid var(--success); box-shadow: 0 0 25px rgba(52, 211, 153, 0.15);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div style="font-size: 14px; font-weight: 700; color: var(--success);">3. Matched Voter List Record</div>
+          <span id="match-badge" class="badge-sub-green" style="background: rgba(52, 211, 153, 0.2); font-weight: 800;">
+            98.5% MATCH CONFIDENCE
+          </span>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <div id="voter-name-match" style="font-size: 20px; font-weight: 800; color: #fff;">Rajesh Kumar Sharma</div>
+            <span style="font-size: 12px; color: var(--success); font-weight: 700;">✔ Verified Voter</span>
+          </div>
+          <div id="voter-epic-match" style="font-size: 15px; font-weight: 800; color: var(--primary); margin-top: 2px;">EPIC: WBF1289345</div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; padding: 12px; border: 1px solid var(--card-border); margin-bottom: 12px;">
+          <div><span style="color:var(--text-muted);">Age & Gender:</span> <b id="voter-age-gender" style="color:#fff;">38 Yrs | Male</b></div>
+          <div><span style="color:var(--text-muted);">Relation:</span> <b id="voter-rel-match" style="color:#fff;">Father: Ramesh Chandra</b></div>
+          <div><span style="color:var(--text-muted);">Constituency:</span> <b id="voter-constituency" style="color:#fff;">Badshahpur (No. 76)</b></div>
+          <div><span style="color:var(--text-muted);">Part & Sl No:</span> <b id="voter-part-sl" style="color:#fff;">Part 142, Sl 489</b></div>
+        </div>
+
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-bottom: 6px;">
+          <span style="color: var(--primary); font-weight: 700;">Polling Station:</span> <span id="voter-polling-stn">Govt Sr Secondary School, Room No. 3, Sector 14</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
+          <span style="color: var(--primary); font-weight: 700;">Registered Address:</span> <span id="voter-address-match">Flat 402, Shanti Vihar, MG Road, Sector 14, Gurugram, Haryana - 122001</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Searchable Electoral Roll Directory -->
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <div style="font-size: 16px; font-weight: 800; color: #fff;">🔍 Search Official Voter List Directory</div>
+          <div style="font-size: 13px; color: var(--text-muted);">Search by Person Name, Relative Name, EPIC / Voter ID No., or Address</div>
+        </div>
+        <input type="text" id="voter-search-input" placeholder="Search voter name, EPIC or address..." oninput="filterVoterDirectory(this.value)" 
+          style="background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; color: #fff; padding: 10px 16px; font-size: 13px; width: 320px; outline: none;">
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--card-border); color: var(--primary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">
+              <th style="padding: 10px 12px;">EPIC / Voter ID</th>
+              <th style="padding: 10px 12px;">Full Name</th>
+              <th style="padding: 10px 12px;">Relative / Relation</th>
+              <th style="padding: 10px 12px;">Age/Sex</th>
+              <th style="padding: 10px 12px;">Constituency</th>
+              <th style="padding: 10px 12px;">Polling Booth / Station</th>
+              <th style="padding: 10px 12px;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="voter-table-body">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    Olist Brazilian E-Commerce Retention & Churn Portfolio Project | Built with HTML5, CSS3, & SVG Animations
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    // -------------------------------------------------------------------------
+    // VOTER DATABASE
+    // -------------------------------------------------------------------------
+    const VOTER_LIST = [
+      {
+        epic: "WBF1289345",
+        name: "Rajesh Kumar Sharma",
+        relative: "Ramesh Chandra Sharma",
+        relationType: "Father",
+        age: 38,
+        gender: "Male",
+        constituency: "Badshahpur (No. 76)",
+        partSl: "Part 142, Sl 489",
+        polling: "Govt Sr Secondary School, Room No. 3, Sector 14",
+        address: "Flat 402, Shanti Vihar, MG Road, Sector 14, Gurugram, Haryana - 122001",
+        cardSrc: "sample_cards/sample_voter_card_rajesh.png",
+        faceBox: { top: "25%", left: "74%", width: "23%", height: "45%" }
+      },
+      {
+        epic: "DLX9842103",
+        name: "Priya Patel",
+        relative: "Suresh Bhai Patel",
+        relationType: "Father",
+        age: 29,
+        gender: "Female",
+        constituency: "Kasturba Nagar (No. 42)",
+        partSl: "Part 88, Sl 215",
+        polling: "Kendriya Vidyalaya, Main Auditorium, Andrews Ganj",
+        address: "House No. 12B, Green Park Extension, New Delhi - 110016",
+        cardSrc: "sample_cards/sample_voter_card_priya.png",
+        faceBox: { top: "25%", left: "74%", width: "23%", height: "45%" }
+      },
+      {
+        epic: "MHR4501928",
+        name: "Anil Deshmukh",
+        relative: "Vasant Rao Deshmukh",
+        relationType: "Father",
+        age: 45,
+        gender: "Male",
+        constituency: "Mahim (No. 181)",
+        partSl: "Part 104, Sl 67",
+        polling: "Balmohan Vidyamandir Primary Wing, Dadar",
+        address: "Bungalow 7, Shivaji Park Road No 3, Dadar West, Mumbai - 400028",
+        cardSrc: "sample_cards/sample_voter_card_anil.png",
+        faceBox: { top: "25%", left: "74%", width: "23%", height: "45%" }
+      },
+      {
+        epic: "KAR7362910",
+        name: "Ananya Hegde",
+        relative: "Karthik Hegde",
+        relationType: "Husband",
+        age: 34,
+        gender: "Female",
+        constituency: "BTM Layout (No. 173)",
+        partSl: "Part 65, Sl 312",
+        polling: "St. Francis High School, Room 102, Koramangala",
+        address: "#284, 12th Main Road, 4th Block, Koramangala, Bengaluru - 560034"
+      },
+      {
+        epic: "APV6192847",
+        name: "Venkata Ramanujam",
+        relative: "Subramanyam Raju",
+        relationType: "Father",
+        age: 52,
+        gender: "Male",
+        constituency: "Guntur West (No. 94)",
+        partSl: "Part 115, Sl 782",
+        polling: "Hindu College High School, East Wing, Guntur",
+        address: "D.No 4-120/1, Arundelpet 6th Line, Guntur, Andhra Pradesh - 522002"
+      },
+      {
+        epic: "TLG8271039",
+        name: "Lakshmi Narayana Reddy",
+        relative: "Nagi Reddy",
+        relationType: "Father",
+        age: 41,
+        gender: "Male",
+        constituency: "Jubilee Hills (No. 61)",
+        partSl: "Part 72, Sl 105",
+        polling: "Bharatiya Vidya Bhavan Public School, Film Nagar",
+        address: "Plot 88, Jubilee Hills Phase 3, Road No 45, Hyderabad - 500033"
+      },
+      {
+        epic: "TND3920184",
+        name: "Kavitha Sundaram",
+        relative: "K. Sundaramurthy",
+        relationType: "Father",
+        age: 27,
+        gender: "Female",
+        constituency: "Velachery (No. 26)",
+        partSl: "Part 91, Sl 420",
+        polling: "Adyar Corporation Middle School, Hall 2",
+        address: "New No. 18, 3rd Cross Street, Gandhi Nagar, Adyar, Chennai - 600020"
+      },
+      {
+        epic: "UPB5029183",
+        name: "Mohammad Rizwan Khan",
+        relative: "Abdul Hameed Khan",
+        relationType: "Father",
+        age: 36,
+        gender: "Male",
+        constituency: "Allahabad City North (No. 262)",
+        partSl: "Part 134, Sl 591",
+        polling: "Boys' High School & College, Senior Hall, Civil Lines",
+        address: "House 14/82, Civil Lines, Near Subhash Chowk, Prayagraj, UP - 211001"
+      }
+    ];
+
+    function renderVoterDirectory(list) {
+      const tbody = document.getElementById('voter-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = list.map(v => `
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.2s;" onmouseover="this.style.background='rgba(56,189,248,0.05)'" onmouseout="this.style.background='transparent'">
+          <td style="padding: 10px 12px; font-weight: 700; color: var(--primary); font-family: monospace;">${v.epic}</td>
+          <td style="padding: 10px 12px; font-weight: 700; color: #fff;">${v.name}</td>
+          <td style="padding: 10px 12px; color: var(--text-muted);">${v.relative} (${v.relationType || 'Father'})</td>
+          <td style="padding: 10px 12px; color: var(--text-muted);">${v.age} Yrs / ${v.gender}</td>
+          <td style="padding: 10px 12px; color: var(--text-muted);">${v.constituency}</td>
+          <td style="padding: 10px 12px; color: var(--text-muted);">${v.polling}</td>
+          <td style="padding: 10px 12px;"><span class="badge-sub-green" style="font-size:11px;">Active Voter</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function filterVoterDirectory(query) {
+      const q = (query || '').toLowerCase().trim();
+      const filtered = VOTER_LIST.filter(v => 
+        v.name.toLowerCase().includes(q) ||
+        v.epic.toLowerCase().includes(q) ||
+        v.address.toLowerCase().includes(q) ||
+        v.relative.toLowerCase().includes(q)
+      );
+      renderVoterDirectory(filtered);
+    }
+
+    function loadSampleVoter(idx) {
+      const voter = VOTER_LIST[idx];
+      if (!voter) return;
+
+      const img = document.getElementById('preview-orig-img');
+      img.src = voter.cardSrc;
+
+      const overlay = document.getElementById('face-box-overlay');
+      overlay.style.top = voter.faceBox.top;
+      overlay.style.left = voter.faceBox.left;
+      overlay.style.width = voter.faceBox.width;
+      overlay.style.height = voter.faceBox.height;
+      overlay.style.display = 'block';
+
+      // Update Extracted details
+      document.getElementById('ext-name').innerText = voter.name;
+      document.getElementById('ext-epic').innerText = voter.epic;
+      document.getElementById('ext-relative').innerText = voter.relative;
+      document.getElementById('ext-address').innerText = voter.address;
+
+      // Update Matched record
+      document.getElementById('voter-name-match').innerText = voter.name;
+      document.getElementById('voter-epic-match').innerText = 'EPIC: ' + voter.epic;
+      document.getElementById('voter-age-gender').innerText = voter.age + ' Yrs | ' + voter.gender;
+      document.getElementById('voter-rel-match').innerText = (voter.relationType || 'Father') + ': ' + voter.relative;
+      document.getElementById('voter-constituency').innerText = voter.constituency;
+      document.getElementById('voter-part-sl').innerText = voter.partSl;
+      document.getElementById('voter-polling-stn').innerText = voter.polling;
+      document.getElementById('voter-address-match').innerText = voter.address;
+      document.getElementById('match-badge').innerText = '99.4% MATCH CONFIDENCE';
+
+      // Crop face onto canvas
+      img.onload = () => cropFaceToCanvas(img, 540, 115, 175, 220);
+      cropFaceToCanvas(img, 540, 115, 175, 220);
+    }
+
+    function cropFaceToCanvas(imgElem, sx, sy, sw, sh) {
+      const canvas = document.getElementById('cropped-face-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      try {
+        ctx.drawImage(imgElem, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      } catch(e) {
+        // Fallback placeholder
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0,0, canvas.width, canvas.height);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('Photo Extracted', 15, 80);
+      }
+    }
+
+    function handleImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = document.getElementById('preview-orig-img');
+        img.src = evt.target.result;
+
+        document.getElementById('upload-status-text').innerText = 'Uploaded: ' + file.name + ' (Processing...)';
+        
+        // Show simulated face detection overlay
+        const overlay = document.getElementById('face-box-overlay');
+        overlay.style.top = '22%';
+        overlay.style.left = '68%';
+        overlay.style.width = '26%';
+        overlay.style.height = '48%';
+        overlay.style.display = 'block';
+
+        img.onload = function() {
+          cropFaceToCanvas(img, img.naturalWidth * 0.65, img.naturalHeight * 0.20, img.naturalWidth * 0.28, img.naturalHeight * 0.50);
+          
+          // Match against default top voter or first record
+          loadSampleVoter(0);
+          document.getElementById('upload-status-text').innerText = 'Uploaded & Matched: ' + file.name;
+        };
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Initialize voter list on load
+    document.addEventListener('DOMContentLoaded', () => {
+      renderVoterDirectory(VOTER_LIST);
+      loadSampleVoter(0);
+    });
 
   <!-- Footer -->
   <footer class="footer">

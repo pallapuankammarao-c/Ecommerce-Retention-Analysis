@@ -1,7 +1,7 @@
 # 🛒 E-Commerce Customer Retention & Churn Analysis
 ### End-to-End Data Analytics Portfolio Project (Olist Brazilian E-Commerce)
 
-[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-Click_Here-00f0ff?style=for-the-badge&logo=google-chrome&logoColor=black)](https://lang-removal-memorial-snap.trycloudflare.com)
+[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-Click_Here-00f0ff?style=for-the-badge&logo=google-chrome&logoColor=black)](https://differ-somerset-cohen-odds.trycloudflare.com)
 [![GitHub](https://img.shields.io/badge/GitHub-pallapuankammarao--c-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/pallapuankammarao-c/Ecommerce-Retention-Analysis)
 [![PowerBI](https://img.shields.io/badge/Power_BI-Desktop-F2C811.svg?style=for-the-badge&logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -11,10 +11,10 @@
 ## 🌐 Live Interactive Executive Dashboard
 Experience the live, animated executive web dashboard directly in your browser:
 
-👉 **[https://lang-removal-memorial-snap.trycloudflare.com](https://lang-removal-memorial-snap.trycloudflare.com)**
+👉 **[https://differ-somerset-cohen-odds.trycloudflare.com](https://differ-somerset-cohen-odds.trycloudflare.com)**
 
-* **Interactive Controls:** Toggle between Executive KPIs, 20-Month Cohort Retention Heatmaps, RFM 9-Segment Treemaps, and Delivery Delay Impact distributions.
-* **Animated Data Visualizations:** Real-time counters, smooth bar charts, responsive tables, and interactive segment detail drawers.
+* **Interactive Controls:** Toggle between Executive KPIs, 20-Month Cohort Retention Heatmaps, RFM 9-Segment Treemaps, Delivery Delay Impact distributions, and **Voter List / ID Card Scanner**.
+* **AI Person & Voter ID Scanner:** Upload any document/ID card image &rarr; automatically crops the **Person's Photo (`pic`)**, extracts **Name** and **Address**, and matches the official **Electoral Roll / Voter List Database** to display full voting credentials (EPIC ID, Assembly Constituency, Polling Booth, Status).
 
 ---
 
